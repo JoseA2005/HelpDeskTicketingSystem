@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/database/" />
+  <Folder Name="/docs/" />
+  <Project Path="HelpDesk.Tests/HelpDesk.Tests.csproj" />
+  <Project Path="HelpDesk.Web/HelpDesk.Web.csproj" />
+</Solution>

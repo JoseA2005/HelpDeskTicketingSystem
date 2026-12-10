@@ -1,0 +1,152 @@
+﻿@model List<HelpDesk.Web.Models.SupportTicket>
+@{
+    ViewData["Title"] = "Support Tickets";
+    var role = (string)(ViewBag.CurrentRole ?? "Employee");
+    var searchTerm = (string)(ViewBag.SearchTerm ?? string.Empty);
+    var selectedStatus = (string)(ViewBag.SelectedStatus ?? "All");
+    var isFiltered = !string.IsNullOrWhiteSpace(searchTerm) || selectedStatus != "All";
+
+    // shapes of the placeholder cells, one per column (Code, Subject, Requester, Category, Priority, Status, Technician, Actions)
+    var skeleton = new[] { "sm", "lg", "md", "md", "pill", "pill", "md", "pill" };
+}
+
+<div class="hd-page-head">
+    <div>
+        <h2>Support Tickets <span class="hd-role-pill">@role</span></h2>
+        <p>
+            @(role == "IT Administrator" ? "Manage all support tickets, assign technicians, and close completed requests."
+              : role == "IT Technician" ? "View and update tickets assigned to your queue."
+              : "Submit new tickets and track your reported issues.")
+        </p>
+    </div>
+    @if (role != "IT Technician")
+    {
+        <a asp-action="Create" id="btnNewTicket" class="btn btn-primary px-4 py-2">
+            <i class="bi bi-plus-lg me-1"></i>Submit Ticket
+        </a>
+    }
+</div>
+
+<div class="card-modern hd-toolbar mb-3">
+    <form method="get" asp-action="Index" class="row g-2 align-items-center">
+        <div class="col-md-5">
+            <div class="hd-search">
+                <i class="bi bi-search"></i>
+                <input type="text" name="search" value="@searchTerm" class="form-control" placeholder="Search by ticket code or subject..." />
+            </div>
+        </div>
+        <div class="col-md-4">
+            <select name="status" class="form-select">
+                @foreach (var st in new[] { "All", "Open", "In Progress", "Resolved", "Closed" })
+                {
+                    <option value="@st" selected="@(selectedStatus == st)">Status: @st</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1">
+                <i class="bi bi-funnel me-1"></i>Filter
+            </button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+        </div>
+    </form>
+</div>
+
+<div class="card-modern overflow-hidden">
+
+    <div class="hd-table-head">
+        <h5 class="hd-card-title"><i class="bi bi-ticket-detailed"></i>Ticket List</h5>
+        <span class="hd-count">@Model.Count @(Model.Count == 1 ? "ticket" : "tickets")</span>
+    </div>
+
+    <div class="hd-table-wrap">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="ticketsTable">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Subject</th>
+                        <th>Requester</th>
+                        <th>Category</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                        <th>Technician</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Any())
+                    {
+                        foreach (var item in Model)
+                        {
+                            var statusClass = $"badge-status-{item.Status.Replace(" ", "-")}";
+                            <tr>
+                                <td class="fw-bold text-primary">@item.TicketCode</td>
+                                <td>
+                                    <div class="fw-medium">@item.Subject</div>
+                                    <div class="small text-muted">@item.CreatedAt.ToString("MMM dd, yyyy h:mm tt")</div>
+                                </td>
+                                <td>@item.User?.FullName</td>
+                                <td>@item.Category?.CategoryName</td>
+                                <td><span class="badge badge-priority-@item.Priority">@item.Priority</span></td>
+                                <td><span class="badge @statusClass">@item.Status</span></td>
+                                <td>@(item.Technician?.FullName ?? "Unassigned")</td>
+                                <td class="text-end text-nowrap">
+                                    <a asp-action="Details" asp-route-id="@item.TicketId" class="btn btn-sm btn-outline-primary">Details</a>
+                                    <a asp-action="Edit" asp-route-id="@item.TicketId" class="btn btn-sm btn-outline-secondary">Edit</a>
+                                    @if (role == "IT Administrator")
+                                    {
+                                        <a asp-action="Delete" asp-route-id="@item.TicketId" class="btn btn-sm btn-outline-danger">Delete</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        for (var r = 0; r < 5; r++)
+                        {
+                            <tr class="hd-skel-row" aria-hidden="true">
+                                @foreach (var shape in skeleton)
+                                {
+                                    <td><span class="hd-skel @shape"></span></td>
+                                }
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (!Model.Any())
+        {
+            <div class="hd-wait-overlay">
+                <div class="hd-wait-box">
+                    <div class="hd-wait-icon">
+                        <i class="bi @(isFiltered ? "bi-search" : "bi-ticket-perforated")"></i>
+                    </div>
+
+                    @if (isFiltered)
+                    {
+                        <h6>No tickets match your filters</h6>
+                        <p>Try a different keyword or status.</p>
+                        <a asp-action="Index" class="btn btn-sm btn-outline-primary px-3">Reset filters</a>
+                    }
+                    else if (role == "IT Technician")
+                    {
+                        <h6>Waiting for assigned tickets</h6>
+                        <p>Tickets assigned to you will show up here.</p>
+                    }
+                    else
+                    {
+                        <h6>Waiting for your first ticket</h6>
+                        <p>Once a ticket is submitted, it will appear in this table.</p>
+                        <a asp-action="Create" class="btn btn-sm btn-primary px-3">
+                            <i class="bi bi-plus-lg me-1"></i>Submit a Ticket
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>

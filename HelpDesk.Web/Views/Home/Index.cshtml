@@ -1,0 +1,183 @@
+﻿@model List<HelpDesk.Web.Models.SupportTicket>
+@{
+    ViewData["Title"] = "Dashboard";
+    var role = ViewBag.CurrentRole as string ?? "Guest";
+    var isAdmin = string.Equals(role, "IT Administrator", StringComparison.OrdinalIgnoreCase);
+    var isTechnician = string.Equals(role, "IT Technician", StringComparison.OrdinalIgnoreCase);
+    var isEmployee = string.Equals(role, "Employee", StringComparison.OrdinalIgnoreCase);
+
+    var fullName = User.Identity?.Name ?? "there";
+    var firstName = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? fullName;
+
+    var subtitle = role switch
+    {
+        "IT Administrator" => "Oversee all tickets, assign technicians, and manage resolutions.",
+        "IT Technician" => "Track tickets assigned to you and post troubleshooting updates.",
+        "Employee" => "Submit tickets, monitor their status, and check your resolutions.",
+        _ => "Log in or sign up to view your role-specific support dashboard."
+    };
+
+    // shapes of the placeholder cells: Code, Subject, Category, Priority, Status, Assigned To (+ Manage for admin)
+    var skeleton = isAdmin
+        ? new[] { "sm", "lg", "md", "pill", "pill", "md", "pill" }
+        : new[] { "sm", "lg", "md", "pill", "pill", "md" };
+}
+
+<div class="hd-dashboard-page">
+
+    <div class="hd-page-head">
+        <div>
+            <h2>Welcome back, @firstName <span class="hd-role-pill">@role</span></h2>
+            <p>@subtitle</p>
+        </div>
+        @if (!isTechnician)
+        {
+            <a asp-controller="Tickets" asp-action="Create" id="btnDashboardNewTicket" class="btn btn-primary px-4 py-2">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Support Ticket
+            </a>
+        }
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3">
+            <div class="card-modern card-stat hd-stat">
+                <div class="hd-stat-icon is-total"><i class="bi bi-collection" aria-hidden="true"></i></div>
+                <div>
+                    <div class="hd-stat-label">Visible Tickets</div>
+                    <div class="hd-stat-value">@(ViewBag.TotalTickets ?? 0)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="card-modern card-stat hd-stat">
+                <div class="hd-stat-icon is-open"><i class="bi bi-envelope-open" aria-hidden="true"></i></div>
+                <div>
+                    <div class="hd-stat-label">Open</div>
+                    <div class="hd-stat-value">@(ViewBag.OpenTickets ?? 0)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="card-modern card-stat hd-stat">
+                <div class="hd-stat-icon is-progress"><i class="bi bi-hourglass-split" aria-hidden="true"></i></div>
+                <div>
+                    <div class="hd-stat-label">In Progress</div>
+                    <div class="hd-stat-value">@(ViewBag.InProgressTickets ?? 0)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="card-modern card-stat hd-stat">
+                <div class="hd-stat-icon is-done"><i class="bi bi-check2-circle" aria-hidden="true"></i></div>
+                <div>
+                    <div class="hd-stat-label">Resolved</div>
+                    <div class="hd-stat-value">@(ViewBag.ResolvedTickets ?? 0)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card-modern overflow-hidden">
+
+        <div class="hd-table-head">
+            <h5 class="hd-card-title">
+                <i class="bi bi-ticket-detailed"></i>@(isTechnician ? "My Assigned Tickets" : isEmployee ? "My Recent Tickets" : "Recent Tickets")
+            </h5>
+            <a asp-controller="Tickets" asp-action="Index" class="btn btn-outline-primary btn-sm px-3">View All Tickets</a>
+        </div>
+
+        <div class="hd-table-wrap">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Subject</th>
+                            <th>Category</th>
+                            <th>Priority</th>
+                            <th>Status</th>
+                            <th>Assigned To</th>
+                            @if (isAdmin)
+                            {
+                                <th class="text-end">Manage</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model != null && Model.Any())
+                        {
+                            foreach (var item in Model)
+                            {
+                                var safeStatus = item.Status ?? "Open";
+                                var safePriority = item.Priority ?? "Medium";
+                                var statusClass = $"badge-status-{safeStatus.Replace(" ", "-")}";
+
+                                <tr>
+                                    <td class="fw-semibold text-primary">@item.TicketCode</td>
+                                    <td>
+                                        <a asp-controller="Tickets"
+                                           asp-action="Details"
+                                           asp-route-id="@item.TicketId"
+                                           class="text-decoration-none fw-medium text-dark">
+                                            @item.Subject
+                                        </a>
+                                    </td>
+                                    <td>@(item.Category?.CategoryName ?? "Uncategorized")</td>
+                                    <td><span class="badge badge-priority-@safePriority">@safePriority</span></td>
+                                    <td><span class="badge @statusClass">@safeStatus</span></td>
+                                    <td>@(item.Technician?.FullName ?? "Unassigned")</td>
+                                    @if (isAdmin)
+                                    {
+                                        <td class="text-end text-nowrap">
+                                            <a asp-controller="Tickets"
+                                               asp-action="Edit"
+                                               asp-route-id="@item.TicketId"
+                                               class="btn btn-sm btn-outline-primary">
+                                                Assign / Edit
+                                            </a>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            for (var r = 0; r < 5; r++)
+                            {
+                                <tr class="hd-skel-row" aria-hidden="true">
+                                    @foreach (var shape in skeleton)
+                                    {
+                                        <td><span class="hd-skel @shape"></span></td>
+                                    }
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model == null || !Model.Any())
+            {
+                <div class="hd-wait-overlay">
+                    <div class="hd-wait-box">
+                        <div class="hd-wait-icon"><i class="bi bi-ticket-perforated"></i></div>
+
+                        @if (isTechnician)
+                        {
+                            <h6>Waiting for assigned tickets</h6>
+                            <p>Tickets assigned to you will show up here.</p>
+                        }
+                        else
+                        {
+                            <h6>Waiting for your first ticket</h6>
+                            <p>Once a ticket is submitted, it will appear in this table.</p>
+                            <a asp-controller="Tickets" asp-action="Create" class="btn btn-sm btn-primary px-3">
+                                <i class="bi bi-plus-lg me-1"></i>Submit Your First Ticket
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>

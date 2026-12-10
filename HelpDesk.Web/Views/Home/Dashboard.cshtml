@@ -1,0 +1,76 @@
+﻿@model List<HelpDesk.Web.Models.SupportTicket>
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">IT Support Overview</h2>
+        <p class="text-muted mb-0">Track incoming technical issues, technician assignments, and SLA resolutions.</p>
+    </div>
+    <a asp-controller="Tickets" asp-action="Create" class="btn btn-primary px-4">
+        <i class="bi bi-plus-lg me-1"></i>New Support Ticket
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card-modern card-stat p-3">
+            <div class="text-muted small fw-semibold">TOTAL TICKETS</div>
+            <div class="fs-2 fw-bold mt-1">@ViewBag.TotalTickets</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-modern card-stat p-3 border-start border-primary border-4">
+            <div class="text-muted small fw-semibold">OPEN</div>
+            <div class="fs-2 fw-bold text-primary mt-1">@ViewBag.OpenTickets</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-modern card-stat p-3 border-start border-warning border-4">
+            <div class="text-muted small fw-semibold">IN PROGRESS</div>
+            <div class="fs-2 fw-bold text-warning mt-1">@ViewBag.InProgressTickets</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-modern card-stat p-3 border-start border-success border-4">
+            <div class="text-muted small fw-semibold">RESOLVED</div>
+            <div class="fs-2 fw-bold text-success mt-1">@ViewBag.ResolvedTickets</div>
+        </div>
+    </div>
+</div>
+
+<div class="card-modern p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">Recent Tickets</h5>
+        <a asp-controller="Tickets" asp-action="Index" class="btn btn-outline-secondary btn-sm">View All Tickets</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Code</th>
+                    <th>Subject</th>
+                    <th>Category</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Assigned To</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    var statusClass = $"badge-status-{item.Status.Replace(" ", "-")}";
+                    <tr>
+                        <td class="fw-semibold">@item.TicketCode</td>
+                        <td><a asp-controller="Tickets" asp-action="Details" asp-route-id="@item.TicketId" class="text-decoration-none fw-medium">@item.Subject</a></td>
+                        <td>@item.Category?.CategoryName</td>
+                        <td><span class="badge badge-priority-@item.Priority">@item.Priority</span></td>
+                        <td><span class="badge @statusClass">@item.Status</span></td>
+                        <td>@(item.Technician?.FullName ?? "Unassigned")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>  

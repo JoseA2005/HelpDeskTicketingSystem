@@ -1,0 +1,96 @@
+﻿@model HelpDesk.Web.Models.SupportTicket
+@using System.Security.Claims
+@{
+    ViewData["Title"] = "Edit Ticket";
+    var role = (string)(ViewBag.CurrentRole ?? User.FindFirstValue(ClaimTypes.Role) ?? "Employee");
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card-modern p-4">
+            <h3 class="fw-bold mb-3">Edit Ticket — @Model.TicketCode <span class="badge bg-secondary fs-6 ms-1">@role</span></h3>
+
+            <form asp-action="Edit" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="TicketId" />
+                <input type="hidden" asp-for="TicketCode" />
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label asp-for="Subject" class="form-label fw-semibold"></label>
+                        <input asp-for="Subject" class="form-control" readonly="@(role == "IT Technician")" />
+                        <span asp-validation-for="Subject" class="text-danger small"></span>
+                    </div>
+
+                    @if (role != "Employee")
+                    {
+                        <div class="col-md-4">
+                            <label asp-for="Status" class="form-label fw-semibold"></label>
+                            <select asp-for="Status" class="form-select">
+                                <option value="Open">Open</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Resolved">Resolved</option>
+                                @if (role == "IT Administrator")
+                                {
+                                    <option value="Closed">Closed</option>
+                                }
+                            </select>
+                        </div>
+                    }
+
+                    <div class="col-md-4">
+                        <label asp-for="Priority" class="form-label fw-semibold"></label>
+                        <select asp-for="Priority" class="form-select" disabled="@(role == "IT Technician")">
+                            <option value="Low">Low</option>
+                            <option value="Medium">Medium</option>
+                            <option value="High">High</option>
+                            <option value="Critical">Critical</option>
+                        </select>
+                        @if (role == "IT Technician")
+                        {
+                            <input type="hidden" asp-for="Priority" />
+                        }
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="CategoryId" class="form-label fw-semibold"></label>
+                        <select asp-for="CategoryId" asp-items="ViewBag.Categories" class="form-select" disabled="@(role == "IT Technician")"></select>
+                        @if (role == "IT Technician")
+                        {
+                            <input type="hidden" asp-for="CategoryId" />
+                        }
+                    </div>
+
+                    @if (role == "IT Administrator")
+                    {
+                        <div class="col-md-6">
+                            <label asp-for="UserId" class="form-label fw-semibold"></label>
+                            <select asp-for="UserId" asp-items="ViewBag.Users" class="form-select"></select>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="TechnicianId" class="form-label fw-semibold"></label>
+                            <select asp-for="TechnicianId" asp-items="ViewBag.Technicians" class="form-select">
+                                <option value="">-- Unassigned --</option>
+                            </select>
+                        </div>
+                    }
+
+                    <div class="col-12">
+                        <label asp-for="Description" class="form-label fw-semibold"></label>
+                        <textarea asp-for="Description" rows="4" class="form-control" readonly="@(role == "IT Technician")"></textarea>
+                        <span asp-validation-for="Description" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary px-4">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+} 

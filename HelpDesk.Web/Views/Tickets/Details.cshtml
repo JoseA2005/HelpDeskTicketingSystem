@@ -1,0 +1,155 @@
+﻿@model HelpDesk.Web.Models.SupportTicket
+@using System.Security.Claims
+@{
+    ViewData["Title"] = $"Ticket {Model.TicketCode}";
+    var statusClass = $"badge-status-{Model.Status.Replace(" ", "-")}";
+    var role = (string)(ViewBag.CurrentRole ?? User.FindFirstValue(ClaimTypes.Role) ?? "Employee");
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <span class="text-muted small">@Model.TicketCode</span>
+        <h3 class="fw-bold mb-0">@Model.Subject</h3>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Edit" asp-route-id="@Model.TicketId" class="btn btn-outline-primary">Edit</a>
+        <a asp-action="Index" class="btn btn-outline-secondary">Back to List</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card-modern p-4 mb-4">
+            <h6 class="text-uppercase text-muted small fw-bold">Issue Description</h6>
+            <p class="mb-0">@Model.Description</p>
+        </div>
+
+        <div class="card-modern p-4 mb-4">
+            <h6 class="text-uppercase text-muted small fw-bold mb-3">
+                @(role == "Employee" ? "Add Follow-Up Comment (AJAX)" : "Quick Status & Resolution Update (AJAX)")
+            </h6>
+            <div class="row g-2">
+                @if (role == "Employee")
+                {
+                    <input type="hidden" id="ajaxStatus" value="@Model.Status" />
+                    <div class="col-md-10">
+                        <input id="ajaxNote" type="text" class="form-control" placeholder="Add a follow-up comment or update for IT..." />
+                    </div>
+                    <div class="col-md-2">
+                        <button id="btnAjaxUpdate" type="button" data-ticket-id="@Model.TicketId" class="btn btn-primary w-100">Post</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="col-md-4">
+                        <select id="ajaxStatus" class="form-select">
+                            <option value="Open" selected="@(Model.Status == "Open")">Open</option>
+                            <option value="In Progress" selected="@(Model.Status == "In Progress")">In Progress</option>
+                            <option value="Resolved" selected="@(Model.Status == "Resolved")">Resolved</option>
+                            @if (role == "IT Administrator")
+                            {
+                                <option value="Closed" selected="@(Model.Status == "Closed")">Closed</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <input id="ajaxNote" type="text" class="form-control" placeholder="Add troubleshooting step or resolution..." />
+                    </div>
+                    <div class="col-md-2">
+                        <button id="btnAjaxUpdate" type="button" data-ticket-id="@Model.TicketId" class="btn btn-primary w-100">Post</button>
+                    </div>
+                }
+            </div>
+            <div id="ajaxFeedback" class="small mt-2"></div>
+        </div>
+
+        <div class="card-modern p-4">
+            <h6 class="text-uppercase text-muted small fw-bold mb-3">Resolution &amp; Troubleshooting Log</h6>
+            <div id="updatesTimeline">
+                @if (!Model.Updates.Any())
+                {
+                    <p class="text-muted small mb-0" id="emptyLogMsg">No updates logged yet.</p>
+                }
+                @foreach (var u in Model.Updates)
+                {
+                    <div class="timeline-item">
+                        <div class="d-flex justify-content-between small">
+                            <strong>@u.AuthorName <span class="badge bg-light text-dark border ms-1">@u.UpdateType</span></strong>
+                            <span class="text-muted">@u.CreatedAt.ToString("MMM dd, yyyy h:mm tt")</span>
+                        </div>
+                        <p class="mb-0 mt-1 small">@u.Notes</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card-modern p-4">
+            <h6 class="text-uppercase text-muted small fw-bold mb-3">Ticket Metadata</h6>
+            <dl class="row mb-0 small">
+                <dt class="col-5 text-muted">Status</dt>
+                <dd class="col-7"><span id="statusBadge" class="badge @statusClass">@Model.Status</span></dd>
+
+                <dt class="col-5 text-muted">Priority</dt>
+                <dd class="col-7"><span class="badge badge-priority-@Model.Priority">@Model.Priority</span></dd>
+
+                <dt class="col-5 text-muted">Category</dt>
+                <dd class="col-7">@Model.Category?.CategoryName</dd>
+
+                <dt class="col-5 text-muted">Requester</dt>
+                <dd class="col-7">@Model.User?.FullName</dd>
+
+                <dt class="col-5 text-muted">Technician</dt>
+                <dd class="col-7">@(Model.Technician?.FullName ?? "Unassigned")</dd>
+
+                <dt class="col-5 text-muted">Created</dt>
+                <dd class="col-7">@Model.CreatedAt.ToString("MMM dd, yyyy h:mm tt")</dd>
+            </dl>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById("btnAjaxUpdate")?.addEventListener("click", async function () {
+            const ticketId = this.getAttribute("data-ticket-id");
+            const newStatus = document.getElementById("ajaxStatus").value;
+            const note = document.getElementById("ajaxNote").value;
+
+            const body = new URLSearchParams({ ticketId, newStatus, note });
+            const res = await fetch("/Tickets/QuickUpdateStatus", {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: body.toString()
+            });
+
+            const data = await res.json();
+            const feedback = document.getElementById("ajaxFeedback");
+
+            if (data.success) {
+                const badge = document.getElementById("statusBadge");
+                badge.textContent = data.status;
+                badge.className = `badge badge-status-${data.status.replace(" ", "-")}`;
+
+                document.getElementById("emptyLogMsg")?.remove();
+                const itemHtml = `
+                    <div class="timeline-item">
+                        <div class="d-flex justify-content-between small">
+                            <strong>${data.author} <span class="badge bg-light text-dark border ms-1">${data.updateType}</span></strong>
+                            <span class="text-muted">${data.timestamp}</span>
+                        </div>
+                        <p class="mb-0 mt-1 small">${data.notes}</p>
+                    </div>`;
+                document.getElementById("updatesTimeline").insertAdjacentHTML("afterbegin", itemHtml);
+
+                document.getElementById("ajaxNote").value = "";
+                feedback.className = "small mt-2 text-success";
+                feedback.textContent = "Ticket updated asynchronously!";
+            } else {
+                feedback.className = "small mt-2 text-danger";
+                feedback.textContent = data.message || "Error updating ticket.";
+            }
+        });
+    </script>
+} 
